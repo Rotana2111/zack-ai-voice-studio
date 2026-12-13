@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import uuid
+import wave
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import Qt, QTimer, QUrl
+from PySide6.QtCore import QBuffer, QIODevice, Qt, QTimer, QUrl
 from PySide6.QtGui import QDragEnterEvent, QDropEvent
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -53,6 +54,10 @@ class VoiceCloningPage(QWidget):
         self._capture_session = None
         self._audio_input = None
         self._recorder = None
+        self._audio_source = None
+        self._rec_buffer: Optional[QBuffer] = None
+        self._rec_sample_rate = 48000
+        self._rec_channels = 1
 
         self._rec_timer = QTimer(self)
         self._rec_timer.setInterval(1000)
@@ -235,9 +240,25 @@ class VoiceCloningPage(QWidget):
         self.spn_trim_end.setValue(e)
 
     def _load_reference(self, path: str) -> None:
-        self._ref_audio_path = path
-        self.player_ref.load(path)
-        self._analyze_ref()
+        p = Path(path)
+        if not p.exists() or p.stat().st_size <= 44:
+            QMessageBox.warning(
+                self,
+                "Invalid Audio File",
+                f"The audio file is empty or could not be read:\n{p.name}\n\n"
+                "Please upload a valid WAV, MP3, FLAC, M4A, or OGG recording.",
+            )
+            return
+        try:
+            self.player_ref.load(str(p))
+            self._ref_audio_path = str(p)
+            self._analyze_ref()
+        except Exception as exc:
+            QMessageBox.warning(
+                self,
+                "Could Not Open Audio",
+                f"Failed to read audio file '{p.name}':\n{exc}",
+            )
 
     def _upload_ref(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
@@ -259,32 +280,51 @@ class VoiceCloningPage(QWidget):
         self._rec_out_path = out_path
 
         try:
-            from PySide6.QtMultimedia import (
-                QAudioInput,
-                QMediaCaptureSession,
-                QMediaFormat,
-                QMediaRecorder,
-            )
+            from PySide6.QtMultimedia import QAudioFormat, QAudioSource, QMediaDevices
 
-            self._capture_session = QMediaCaptureSession(self)
-            self._audio_input = QAudioInput(self)
-            self._recorder = QMediaRecorder(self)
-            fmt = QMediaFormat()
-            fmt.setFileFormat(QMediaFormat.FileFormat.Wave)
-            fmt.setAudioCodec(QMediaFormat.AudioCodec.Wave)
-            self._recorder.setMediaFormat(fmt)
-            self._recorder.setAudioSampleRate(48000)
-            self._recorder.setAudioChannelCount(1)
-            self._capture_session.setAudioInput(self._audio_input)
-            self._capture_session.setRecorder(self._recorder)
-            self._recorder.setOutputLocation(QUrl.fromLocalFile(str(out_path.resolve())))
-            self._recorder.record()
+            device = QMediaDevices.defaultAudioInput()
+            if device.isNull():
+                inputs = QMediaDevices.audioInputs()
+                if inputs:
+                    device = inputs[0]
+
+            if device.isNull():
+                QMessageBox.warning(
+                    self,
+                    "No Microphone Detected",
+                    "Windows did not report an active microphone input device.\n\n"
+                    "To record from a microphone:\n"
+                    "1. Plug in or enable your microphone in Windows Settings -> System -> Sound -> Input.\n"
+                    "2. Enable desktop app access in Windows Settings -> Privacy & security -> Microphone.\n\n"
+                    "Or click 'Upload Reference' to import an existing WAV, MP3, or FLAC recording.",
+                )
+                return
+
+            fmt = QAudioFormat()
+            fmt.setSampleRate(48000)
+            fmt.setChannelCount(1)
+            fmt.setSampleFormat(QAudioFormat.SampleFormat.Int16)
+            if not device.isFormatSupported(fmt):
+                pref = device.preferredFormat()
+                fmt.setSampleRate(pref.sampleRate() if pref.sampleRate() > 0 else 44100)
+                fmt.setChannelCount(1 if pref.channelCount() <= 1 else pref.channelCount())
+                fmt.setSampleFormat(QAudioFormat.SampleFormat.Int16)
+                if not device.isFormatSupported(fmt):
+                    fmt = pref
+
+            self._rec_sample_rate = max(8000, int(fmt.sampleRate() or 48000))
+            self._rec_channels = max(1, int(fmt.channelCount() or 1))
+            self._rec_buffer = QBuffer(self)
+            self._rec_buffer.open(QIODevice.OpenModeFlag.WriteOnly | QIODevice.OpenModeFlag.Truncate)
+
+            self._audio_source = QAudioSource(device, fmt, self)
+            self._audio_source.start(self._rec_buffer)
 
             self._recording = True
             self._rec_seconds = 0
             self.btn_record.setText("⏹ Stop (0s)")
             self._rec_timer.start()
-            self.ctx.statusMessage.emit("Recording from microphone... Click Stop when finished.")
+            self.ctx.statusMessage.emit(f"Recording from '{device.description()}'... Click Stop when finished.")
         except Exception as exc:
             QMessageBox.warning(
                 self,
@@ -300,14 +340,43 @@ class VoiceCloningPage(QWidget):
         self._rec_timer.stop()
         self._recording = False
         self.btn_record.setText("● Record Mic")
-        if self._recorder is not None:
-            self._recorder.stop()
-        # Give QtMultimedia a short moment to flush WAV header
-        if self._rec_out_path is not None:
-            QTimer.singleShot(350, self._finish_recording_load)
+        raw_pcm = b""
+        if self._audio_source is not None:
+            try:
+                self._audio_source.stop()
+            except Exception:
+                pass
+            self._audio_source = None
+        if self._rec_buffer is not None:
+            try:
+                raw_pcm = bytes(self._rec_buffer.data())
+                self._rec_buffer.close()
+            except Exception:
+                pass
+            self._rec_buffer = None
+
+        if not raw_pcm or self._rec_out_path is None:
+            QMessageBox.warning(
+                self,
+                "No Audio Captured",
+                "No microphone audio was captured.\n"
+                "Please check that your microphone is unmuted and allowed in Windows Privacy settings, "
+                "or use 'Upload Reference' to import an audio file.",
+            )
+            return
+
+        try:
+            with wave.open(str(self._rec_out_path), "wb") as wf:
+                wf.setnchannels(self._rec_channels)
+                wf.setsampwidth(2)  # 16-bit PCM
+                wf.setframerate(self._rec_sample_rate)
+                wf.writeframes(raw_pcm)
+            self._finish_recording_load()
+        except Exception as exc:
+            QMessageBox.warning(self, "Save Recording Failed", f"Could not write WAV file:\n{exc}")
 
     def _finish_recording_load(self) -> None:
-        if self._rec_out_path and self._rec_out_path.exists():
+        if self._rec_out_path and self._rec_out_path.exists() and self._rec_out_path.stat().st_size > 44:
             self._load_reference(str(self._rec_out_path))
             self.ctx.statusMessage.emit(f"Recorded {self._rec_seconds}s -> {self._rec_out_path.name}")
 

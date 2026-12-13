@@ -41,9 +41,13 @@ class WaveformWidget(QWidget):
         self._drag_origin_sec = 0.0
 
     def load_file(self, audio_path: str | Path) -> float:
-        audio, sr = AudioProcessor.load_audio(audio_path)
-        self._duration = len(audio) / float(sr) if sr > 0 else 0.0
-        self._peaks = self._compute_peaks(audio)
+        try:
+            audio, sr = AudioProcessor.load_audio(audio_path)
+            self._duration = len(audio) / float(sr) if sr > 0 else 0.0
+            self._peaks = self._compute_peaks(audio)
+        except Exception:
+            self._duration = 0.0
+            self._peaks = np.zeros(0, dtype=np.float32)
         self._playhead_sec = 0.0
         self.update()
         return self._duration
