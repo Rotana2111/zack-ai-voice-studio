@@ -639,7 +639,12 @@ class AudioProcessor:
         """Extract clean mono WAV audio track from MP4/MKV/MOV video using FFmpeg."""
         out = Path(output_wav)
         out.parent.mkdir(parents=True, exist_ok=True)
-        ffmpeg_bin = find_ffmpeg() or "ffmpeg"
+        ffmpeg_bin = find_ffmpeg()
+        if not ffmpeg_bin:
+            raise RuntimeError(
+                "FFmpeg is required to extract audio from video files.\n"
+                "Ensure 'ffmpeg\\ffmpeg.exe' exists in the application folder or install FFmpeg (winget install Gyan.FFmpeg)."
+            )
         subprocess.run(
             [
                 ffmpeg_bin,
@@ -672,7 +677,12 @@ class AudioProcessor:
         """Replace audio track in a video file while preserving original video stream quality (-c:v copy)."""
         out = Path(output_mp4)
         out.parent.mkdir(parents=True, exist_ok=True)
-        ffmpeg_bin = find_ffmpeg() or "ffmpeg"
+        ffmpeg_bin = find_ffmpeg()
+        if not ffmpeg_bin:
+            raise RuntimeError(
+                "FFmpeg is required to export MP4 video.\n"
+                "Ensure 'ffmpeg\\ffmpeg.exe' exists in the application folder or install FFmpeg (winget install Gyan.FFmpeg)."
+            )
         subprocess.run(
             [
                 ffmpeg_bin,
@@ -731,7 +741,12 @@ class AudioProcessor:
             except Exception:
                 pass
 
-        ffmpeg_bin = find_ffmpeg() or "ffmpeg"
+        ffmpeg_bin = find_ffmpeg()
+        if not ffmpeg_bin:
+            raise RuntimeError(
+                f"FFmpeg is required to export {fmt_lower.upper()} audio.\n"
+                "Ensure 'ffmpeg\\ffmpeg.exe' exists in the application folder or install FFmpeg (winget install Gyan.FFmpeg)."
+            )
         cmd = [ffmpeg_bin, "-y", "-i", str(input_path), "-ar", str(sample_rate), "-ac", str(channels)]
         if fmt_lower == "mp3":
             cmd.extend(["-c:a", "libmp3lame", "-b:a", bitrate])

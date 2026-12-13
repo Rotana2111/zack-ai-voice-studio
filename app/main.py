@@ -270,6 +270,54 @@ def _run_self_verify(report_path: str, run_live_tts: bool = False) -> int:
                 results["checks"]["wav_export"] = exp_wav.exists() and exp_wav.stat().st_size > 1000
                 results["checks"]["mp3_export"] = exp_mp3.exists() and exp_mp3.stat().st_size > 1000
                 results["checks"]["srt_vtt_export"] = exp_srt.exists() and exp_vtt.exists()
+
+                # Voice cloning test using generated clean reference audio (zero-shot)
+                if km_wav.exists():
+                    from app.core.models import GenerationRequest, VoiceProfile
+
+                    clone_prof = VoiceProfile(
+                        voice_id="verify_clone_01",
+                        name="Verify Cloned Voice",
+                        description="Clean-env voice cloning verification",
+                        engine_id=EngineId.VOXCPM2.value,
+                        model_version="2.0",
+                        language="Khmer",
+                        reference_audio_path=str(km_wav),
+                        consent_confirmed=True,
+                    )
+                    saved_clone = ctx.voice_library.save_voice(clone_prof, source_reference_audio=str(km_wav))
+                    clone_out = out_dir / "verify_cloned.wav"
+                    clone_req = GenerationRequest(
+                        text="សួស្តី! នេះជាសំឡេងដែលបានចម្លង។",
+                        engine_id=EngineId.VOXCPM2.value,
+                        language="Khmer",
+                        voice_id=saved_clone.voice_id,
+                        voice_profile=saved_clone,
+                        settings=VoiceSettings(render_mode="fast"),
+                        output_path=str(clone_out),
+                    )
+                    clone_res = eng.synthesize(clone_req)
+                    results["checks"]["voice_cloning"] = (
+                        clone_res.success and clone_out.exists() and clone_out.stat().st_size > 4000
+                    )
+                    results["tts_metrics_clone_sec"] = round(clone_res.duration_sec, 2)
+                else:
+                    results["checks"]["voice_cloning"] = False
+
+                # Error handling check: invalid voice ID must return structured error without crashing
+                from app.core.models import GenerationRequest as _GR
+
+                bad_res = eng.synthesize(
+                    _GR(
+                        text="Test error handling",
+                        engine_id=EngineId.VOXCPM2.value,
+                        language="English",
+                        voice_id="nonexistent_voice_id_999",
+                        output_path=str(out_dir / "should_not_exist.wav"),
+                    )
+                )
+                results["checks"]["error_handling"] = (not bad_res.success) and bool(bad_res.error_message)
+
                 results["tts_metrics"] = {
                     "khmer_duration_sec": round(km_res.duration_sec, 2),
                     "khmer_error": km_res.error_message,

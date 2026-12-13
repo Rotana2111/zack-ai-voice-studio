@@ -18,6 +18,7 @@ build/
 dist/
 dist_installer/
 release/
+AI-Voice-Studio-Release/
 *.spec.bak
 *.exe
 *.msi

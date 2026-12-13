@@ -142,12 +142,15 @@ def read_build_edition() -> str:
 
 
 def find_ffmpeg() -> Optional[str]:
-    """Locate bundled FFmpeg next to the executable first, then fall back to system PATH."""
+    """Locate bundled FFmpeg (ffmpeg/ or bin/ next to the executable) first, then fall back to system PATH."""
     exe_name = "ffmpeg.exe" if os.name == "nt" else "ffmpeg"
     candidates = [
+        install_root() / "ffmpeg" / exe_name,
         install_root() / "bin" / exe_name,
         install_root() / exe_name,
+        install_root().parent / "ffmpeg" / exe_name,
         install_root().parent / "bin" / exe_name,
+        bundle_root() / "ffmpeg" / exe_name,
         bundle_root() / "bin" / exe_name,
     ]
     for cand in candidates:
@@ -157,12 +160,15 @@ def find_ffmpeg() -> Optional[str]:
 
 
 def find_ffprobe() -> Optional[str]:
-    """Locate bundled FFprobe next to the executable first, then fall back to system PATH."""
+    """Locate bundled FFprobe (ffmpeg/ or bin/ next to the executable) first, then fall back to system PATH."""
     exe_name = "ffprobe.exe" if os.name == "nt" else "ffprobe"
     candidates = [
+        install_root() / "ffmpeg" / exe_name,
         install_root() / "bin" / exe_name,
         install_root() / exe_name,
+        install_root().parent / "ffmpeg" / exe_name,
         install_root().parent / "bin" / exe_name,
+        bundle_root() / "ffmpeg" / exe_name,
         bundle_root() / "bin" / exe_name,
     ]
     for cand in candidates:

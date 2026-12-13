@@ -255,7 +255,12 @@ class SubtitleService:
         sub_str = str(Path(ass_or_srt_path).resolve()).replace("\\", "/").replace(":", "\\:")
         flt = f"ass='{sub_str}'" if Path(ass_or_srt_path).suffix.lower() == ".ass" else f"subtitles='{sub_str}'"
         flags = 0x08000000 if platform.system() == "Windows" else 0
-        ffmpeg_bin = find_ffmpeg() or "ffmpeg"
+        ffmpeg_bin = find_ffmpeg()
+        if not ffmpeg_bin:
+            raise RuntimeError(
+                "FFmpeg is required to burn subtitles into video.\n"
+                "Ensure 'ffmpeg\\ffmpeg.exe' exists in the application folder or install FFmpeg (winget install Gyan.FFmpeg)."
+            )
         subprocess.run(
             [
                 ffmpeg_bin,
