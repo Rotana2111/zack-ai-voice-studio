@@ -132,6 +132,14 @@ class AppSettings:
                 raw.setdefault("base_dir", str(root))
                 valid = {k: v for k, v in raw.items() if k in cls.__dataclass_fields__}
                 settings = cls(**valid)
+                # If saved model_dir currently has no weights, auto-discover nearby Models folder
+                from app.core.paths import _dir_has_model_weights
+
+                if not _dir_has_model_weights(Path(settings.model_dir)):
+                    discovered = discover_default_model_dir(root)
+                    if _dir_has_model_weights(discovered):
+                        settings.model_dir = str(discovered)
+                        settings.save()
                 settings.ensure_directories()
                 return settings
             except Exception:

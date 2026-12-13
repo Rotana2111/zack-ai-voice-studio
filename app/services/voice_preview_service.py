@@ -472,8 +472,10 @@ class VoicePreviewService:
                     success=False,
                     engine_id=eng.engine_id,
                     error_message=(
-                        f"{eng.capabilities.display_name} is not installed yet. "
-                        "Install it in AI Models Manager to audition this voice."
+                        f"{eng.capabilities.display_name} weights were not found at:\n"
+                        f"{eng.local_model_path}\n\n"
+                        "Either download it in AI Models Manager, or open Settings -> AI Models Directory "
+                        "to select your existing 'models' folder."
                     ),
                 )
             self.model_manager.load_engine(eng.engine_id)

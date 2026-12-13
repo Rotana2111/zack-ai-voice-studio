@@ -114,6 +114,10 @@ def discover_default_model_dir(user_data_dir: Path) -> Path:
         exe_dir / "models",
         exe_dir.parent / "Models",
         exe_dir.parent / "models",
+        exe_dir.parent.parent / "Models",
+        exe_dir.parent.parent / "models",
+        exe_dir.parent.parent.parent / "Models",
+        exe_dir.parent.parent.parent / "models",
         user_data_dir / "Models",
         user_data_dir / "models",
     ]
