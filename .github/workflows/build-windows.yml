@@ -30,6 +30,11 @@ jobs:
           python-version: '3.11'
           cache: 'pip'
 
+      - name: Install FFmpeg on runner
+        shell: pwsh
+        run: |
+          choco install ffmpeg -y --no-progress
+
       - name: Install CPU test dependencies
         shell: pwsh
         run: |
@@ -74,10 +79,15 @@ jobs:
           .\.venv\Scripts\python.exe -m pip install --upgrade pip
           .\.venv\Scripts\pip.exe install -r ${{ matrix.req_file }}
 
+      - name: Install FFmpeg on build runner
+        shell: pwsh
+        run: |
+          choco install ffmpeg -y --no-progress
+
       - name: Build EXE, Docs & Inno Setup Installer (${{ matrix.edition }})
         shell: pwsh
         run: |
-          .\scripts\build_windows.ps1 -Edition ${{ matrix.edition }} *>&1 | Tee-Object -FilePath build_${{ matrix.edition }}.log
+          .\scripts\build_windows.ps1 -Edition ${{ matrix.edition }} -BundleFFmpeg *>&1 | Tee-Object -FilePath build_${{ matrix.edition }}.log
 
       - name: Smoke-test packaged ZACK_AI_VOICE_STUDIO.exe from external folder
         shell: pwsh

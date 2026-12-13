@@ -1024,10 +1024,11 @@ class TestZackStudio(unittest.TestCase):
         self.assertTrue(lib.chk_avail_only.isChecked())
         # Honest availability: in empty temp sandbox (no model weights installed), Available Only shows 0 fake voices
         self.assertEqual(len(lib._cards), 0)
-        # Once VoxCPM2 local weights exist (as on user's workstation), all 13 Khmer categories show genuine ready voices
+        # Once VoxCPM2 local weights + runtime exist (as on installed workstation), all 13 Khmer categories show genuine ready voices
         v_eng = win.ctx.model_manager.get_engine(EngineId.VOXCPM2.value)
         v_eng.local_model_path.mkdir(parents=True, exist_ok=True)
         (v_eng.local_model_path / "config.json").write_text("{}", encoding="utf-8")
+        v_eng.runtime_package_available = lambda: True
         expected_cats = [
             "Male Narrator",
             "Female Narrator",
