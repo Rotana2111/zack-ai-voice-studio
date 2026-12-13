@@ -1,0 +1,35 @@
+# ZACK AI VOICE STUDIO v2.0 — Core Windows Desktop Dependencies (Python 3.11+)
+PySide6>=6.7.0
+numpy>=1.26.0,<2.0.0
+soundfile>=0.12.1
+librosa>=0.10.2
+pydub>=0.25.1
+scipy>=1.12.0
+scikit-learn>=1.4.0
+torch>=2.5.0
+torchaudio>=2.5.0
+transformers>=4.45.0
+accelerate>=0.34.0
+huggingface-hub>=0.25.0
+safetensors>=0.4.3
+langdetect>=1.0.9
+python-docx>=1.1.2
+pypdf>=4.3.0
+psutil>=6.0.0
+requests>=2.31.0
+
+# -----------------------------------------------------------------------------
+# Optional Local AI Engine & STT / Translation Runtimes
+# Install only the engines you use via .venv\Scripts\pip.exe install <package>
+# -----------------------------------------------------------------------------
+# voxcpm                 # Primary 48 kHz 30-lang (incl. Khmer) TTS & Cloning
+# kokoro>=0.9.4          # Ultra-fast lightweight local TTS (82M)
+# faster-whisper         # Fast local CTranslate2 Whisper Speech-to-Text
+# f5-tts                 # Expressive flow-matching zero-shot voice cloning
+# piper-tts              # Ultra-lightweight offline CPU ONNX TTS
+# coqui-tts              # XTTS-v2 (CPML non-commercial license)
+# qwen-tts               # Qwen3-TTS multilingual & voice design
+# cosyvoice              # FunAudioLLM CosyVoice 3 cross-lingual cloning
+# demucs                 # Neural vocal / background music separation
+# argostranslate         # Lightweight offline translation engine
+# deep-translator        # Optional online translation helper

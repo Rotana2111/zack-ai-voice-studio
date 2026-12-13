@@ -1,0 +1,140 @@
+name: Build & Release Windows Studio
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*.*.*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      edition:
+        description: 'Build edition (all, gpu, cpu)'
+        required: false
+        default: 'all'
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    name: Automated Test Suite (Windows)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install CPU test dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          pip install --extra-index-url https://download.pytorch.org/whl/cpu torch==2.5.1+cpu torchaudio==2.5.1+cpu
+          pip install -r requirements.txt
+
+      - name: Run 18-test verification suite
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          python -m unittest discover -s tests -v
+
+  build-windows:
+    name: Build Windows ${{ matrix.edition }} Edition
+    needs: test
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - edition: CPU
+            req_file: requirements-cpu.txt
+            artifact_suffix: win64-cpu
+          - edition: GPU
+            req_file: requirements-gpu.txt
+            artifact_suffix: win64-gpu-cuda121
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install build dependencies (${{ matrix.edition }})
+        shell: pwsh
+        run: |
+          python -m venv .venv
+          .\.venv\Scripts\python.exe -m pip install --upgrade pip
+          .\.venv\Scripts\pip.exe install -r ${{ matrix.req_file }}
+
+      - name: Build EXE, Docs & Inno Setup Installer (${{ matrix.edition }})
+        shell: pwsh
+        run: |
+          .\scripts\build_windows.ps1 -Edition ${{ matrix.edition }} *>&1 | Tee-Object -FilePath build_${{ matrix.edition }}.log
+
+      - name: Smoke-test packaged ZACK_AI_VOICE_STUDIO.exe from external folder
+        shell: pwsh
+        run: |
+          $tmpInstall = "$env:TEMP\zack_ci_verify_${{ matrix.edition }}"
+          Copy-Item -Path "release\ZACK_AI_VOICE_STUDIO\app" -Destination $tmpInstall -Recurse -Force
+          $env:ZACK_STUDIO_HOME = "$env:TEMP\zack_ci_data_${{ matrix.edition }}"
+          & "$tmpInstall\ZACK_AI_VOICE_STUDIO.exe" --self-verify "$env:TEMP\verify_${{ matrix.edition }}.json"
+          Get-Content "$env:TEMP\verify_${{ matrix.edition }}.json"
+          if ($LASTEXITCODE -ne 0) { throw "Packaged EXE self-verify failed!" }
+
+      - name: Package portable ZIP & checksums
+        shell: pwsh
+        run: |
+          $ver = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { "v2.0.0" }
+          $outDir = "artifacts_${{ matrix.edition }}"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+          $zipPath = "$outDir\ZACK_AI_VOICE_STUDIO_${ver}_${{ matrix.artifact_suffix }}.zip"
+          Compress-Archive -Path "release\ZACK_AI_VOICE_STUDIO\*" -DestinationPath $zipPath -Force
+          $setupSrc = "release\ZACK_AI_VOICE_STUDIO\Installer\ZACK_AI_VOICE_STUDIO_SETUP.exe"
+          if (Test-Path $setupSrc) {
+            Copy-Item $setupSrc "$outDir\ZACK_AI_VOICE_STUDIO_SETUP_${ver}_${{ matrix.artifact_suffix }}.exe"
+          }
+          Get-ChildItem $outDir -File | ForEach-Object {
+            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash
+            "$h  $($_.Name)"
+          } | Set-Content "$outDir\SHA256SUMS_${{ matrix.edition }}.txt" -Encoding UTF8
+          Copy-Item "build_${{ matrix.edition }}.log" "$outDir\"
+
+      - name: Upload build artifacts & logs
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZACK-AI-VOICE-STUDIO-${{ matrix.artifact_suffix }}
+          path: artifacts_${{ matrix.edition }}/*
+          retention-days: 30
+
+  release:
+    name: Publish GitHub Release
+    needs: build-windows
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    steps:
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: all_artifacts
+
+      - name: Combine SHA256 checksums
+        shell: pwsh
+        run: |
+          Get-ChildItem all_artifacts -Recurse -Filter "SHA256SUMS_*.txt" | Get-Content | Set-Content "all_artifacts\SHA256SUMS.txt" -Encoding UTF8
+
+      - name: Publish Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            all_artifacts/**/*.zip
+            all_artifacts/**/*.exe
+            all_artifacts/SHA256SUMS.txt

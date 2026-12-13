@@ -1,0 +1,74 @@
+# =============================================================================
+# ZACK AI VOICE STUDIO — .gitignore (Production Security & Clean Repo Policy)
+# =============================================================================
+
+# Python & Virtual Environments
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# Build, Packaging & Distribution Outputs
+build/
+dist/
+dist_installer/
+release/
+*.spec.bak
+*.exe
+*.msi
+*.zip
+*.7z
+
+# Large AI Model Weights & Checkpoints (NEVER commit multi-GB weights)
+models/
+Models/
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.gguf
+
+# Private User Data, Projects, Generated Audio, Logs & Local Config
+Projects/
+Exports/
+VoiceLibrary/
+storage/
+logs/
+Logs/
+config/settings.json
+Config/
+
+# Secrets, Credentials & Environment Files (NEVER upload)
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+*secret*
+*token*
+*credential*
+hf_token*
+
+# Audio / Video Scratch & OS Artifacts
+*.wav
+*.mp3
+*.flac
+*.m4a
+*.ogg
+*.mp4
+*.mkv
+*.mov
+!examples/*.txt
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/

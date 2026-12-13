@@ -1,0 +1,7 @@
+# ZACK AI VOICE STUDIO v2.0 — CPU Edition (Windows 64-bit, No NVIDIA GPU Required)
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.5.1+cpu
+torchaudio==2.5.1+cpu
+-r requirements.txt
+voxcpm>=2.0.0
+pyinstaller>=6.10.0

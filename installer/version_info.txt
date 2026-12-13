@@ -1,0 +1,33 @@
+# UTF-8 Windows PE Version Resource for ZACK_AI_VOICE_STUDIO.exe
+VSVersionInfo(
+  ffi=FixedFileInfo(
+    filevers=(2, 0, 0, 0),
+    prodvers=(2, 0, 0, 0),
+    mask=0x3F,
+    flags=0x0,
+    OS=0x40004,
+    fileType=0x1,
+    subtype=0x0,
+    date=(0, 0)
+  ),
+  kids=[
+    StringFileInfo(
+      [
+        StringTable(
+          u'040904B0',
+          [
+            StringStruct(u'CompanyName', u'Zack Studio'),
+            StringStruct(u'FileDescription', u'ZACK AI VOICE STUDIO — Local Multilingual AI Voice & Narration Studio'),
+            StringStruct(u'FileVersion', u'2.0.0.0'),
+            StringStruct(u'InternalName', u'ZACK_AI_VOICE_STUDIO'),
+            StringStruct(u'LegalCopyright', u'Copyright (C) 2026 Zack Studio'),
+            StringStruct(u'OriginalFilename', u'ZACK_AI_VOICE_STUDIO.exe'),
+            StringStruct(u'ProductName', u'ZACK AI VOICE STUDIO'),
+            StringStruct(u'ProductVersion', u'2.0.0'),
+          ]
+        )
+      ]
+    ),
+    VarFileInfo([VarStruct(u'Translation', [1033, 1200])])
+  ]
+)
