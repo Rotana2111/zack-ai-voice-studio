@@ -95,9 +95,10 @@ jobs:
           $tmpInstall = "$env:TEMP\zack_ci_verify_${{ matrix.edition }}"
           Copy-Item -Path "release\ZACK_AI_VOICE_STUDIO\app" -Destination $tmpInstall -Recurse -Force
           $env:ZACK_STUDIO_HOME = "$env:TEMP\zack_ci_data_${{ matrix.edition }}"
-          & "$tmpInstall\ZACK_AI_VOICE_STUDIO.exe" --self-verify "$env:TEMP\verify_${{ matrix.edition }}.json"
-          Get-Content "$env:TEMP\verify_${{ matrix.edition }}.json"
-          if ($LASTEXITCODE -ne 0) { throw "Packaged EXE self-verify failed!" }
+          $rep = "$env:TEMP\verify_${{ matrix.edition }}.json"
+          $p = Start-Process -FilePath "$tmpInstall\ZACK_AI_VOICE_STUDIO.exe" -ArgumentList "--self-verify",$rep -WorkingDirectory $tmpInstall -Wait -PassThru
+          Get-Content $rep
+          if ($p.ExitCode -ne 0) { throw "Packaged EXE self-verify failed with exit code $($p.ExitCode)!" }
 
       - name: Package portable ZIP & checksums
         shell: pwsh
@@ -105,12 +106,15 @@ jobs:
           $ver = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { "v2.0.0" }
           $outDir = "artifacts_${{ matrix.edition }}"
           New-Item -ItemType Directory -Force -Path $outDir | Out-Null
-          $zipPath = "$outDir\ZACK_AI_VOICE_STUDIO_${ver}_${{ matrix.artifact_suffix }}.zip"
-          Compress-Archive -Path "release\ZACK_AI_VOICE_STUDIO\*" -DestinationPath $zipPath -Force
-          $setupSrc = "release\ZACK_AI_VOICE_STUDIO\Installer\ZACK_AI_VOICE_STUDIO_SETUP.exe"
-          if (Test-Path $setupSrc) {
-            Copy-Item $setupSrc "$outDir\ZACK_AI_VOICE_STUDIO_SETUP_${ver}_${{ matrix.artifact_suffix }}.exe"
+          $instDir = "release\ZACK_AI_VOICE_STUDIO\Installer"
+          if (Test-Path $instDir) {
+            Get-ChildItem $instDir -File | ForEach-Object {
+              Copy-Item $_.FullName "$outDir\$($_.Name)" -Force
+            }
           }
+          $zipPath = "$outDir\ZACK_AI_VOICE_STUDIO_${ver}_${{ matrix.artifact_suffix }}.zip"
+          7z a -tzip -mx=1 $zipPath "release\ZACK_AI_VOICE_STUDIO\*" "-xr!Installer"
+          if ($LASTEXITCODE -ne 0) { throw "7z archive failed!" }
           Get-ChildItem $outDir -File | ForEach-Object {
             $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash
             "$h  $($_.Name)"
