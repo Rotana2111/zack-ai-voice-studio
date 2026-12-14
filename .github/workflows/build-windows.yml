@@ -113,8 +113,12 @@ jobs:
             }
           }
           $zipPath = "$outDir\ZACK_AI_VOICE_STUDIO_${ver}_${{ matrix.artifact_suffix }}.zip"
-          7z a -tzip -mx=1 $zipPath "release\ZACK_AI_VOICE_STUDIO\*" "-xr!Installer"
+          7z a -tzip -mx=1 -v1900m $zipPath "release\ZACK_AI_VOICE_STUDIO\*" "-xr!Installer"
           if ($LASTEXITCODE -ne 0) { throw "7z archive failed!" }
+          # If single volume (.zip.001 only), rename cleanly to .zip
+          if ((Test-Path "$zipPath.001") -and (-not (Test-Path "$zipPath.002"))) {
+            Move-Item "$zipPath.001" $zipPath -Force
+          }
           Get-ChildItem $outDir -File | ForEach-Object {
             $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash
             "$h  $($_.Name)"
@@ -150,5 +154,7 @@ jobs:
           generate_release_notes: true
           files: |
             all_artifacts/**/*.zip
+            all_artifacts/**/*.zip.*
             all_artifacts/**/*.exe
+            all_artifacts/**/*.bin
             all_artifacts/SHA256SUMS.txt
